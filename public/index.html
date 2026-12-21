@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05070d">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<title>ADEZ MT Bot</title>
+<style>
+:root{--bg:#05070d;--card:#0c1220;--line:#1a2540;--txt:#e8eefc;--mut:#8593b5;--acc:#2f7bff;--up:#22c55e;--dn:#ef4444}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding-bottom:40px}
+header{display:flex;gap:10px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
+header h1{font-size:17px;margin:0;flex:1;color:var(--acc)}
+select,input,button{font:inherit;color:var(--txt);background:#0a1020;border:1px solid var(--line);border-radius:10px;padding:9px 10px}
+button{cursor:pointer;background:var(--acc);border:0;font-weight:600}
+button.ghost{background:#0a1020;border:1px solid var(--line)}
+button.buy{background:var(--up)} button.sell{background:var(--dn)}
+main{max-width:900px;margin:0 auto;padding:12px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+@media(min-width:700px){.grid{grid-template-columns:repeat(4,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px}
+.stat small{color:var(--mut);display:block}
+.stat b{font-size:19px}
+h2{font-size:14px;margin:0 0 10px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
+.pos{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
+.pos:first-of-type{border-top:0}
+.pos small{color:var(--mut)}
+.up{color:var(--up)} .dn{color:var(--dn)}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row>*{flex:1;min-width:90px}
+.form{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+@media(min-width:700px){.form{grid-template-columns:repeat(3,1fr)}}
+label{display:block;font-size:12px;color:var(--mut)}
+label input,label select{width:100%;margin-top:3px}
+label.chk{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--txt)}
+label.chk input{width:auto;margin:0}
+.log{font-size:12px;color:var(--mut);padding:3px 0;border-top:1px solid var(--line)}
+.log:first-of-type{border-top:0}
+#login{max-width:340px;margin:18vh auto;padding:0 16px;text-align:center}
+#login input,#login button{width:100%;margin-top:10px}
+.pill{display:inline-block;padding:2px 8px;border-radius:20px;font-size:12px;background:#10244a}
+.pill.on{background:#0f3a22;color:var(--up)} .pill.off{background:#3a1212;color:var(--dn)}
+#msg{color:var(--dn);min-height:20px;margin-top:8px;font-size:13px}
+.hide{display:none}
+</style>
+</head>
+<body>
+<div id="login" class="hide">
+  <h1 style="color:var(--acc)">ADEZ MT Bot</h1>
+  <p style="color:var(--mut)">Manage MT4 / MT5 from anywhere</p>
+  <input id="pw" type="password" placeholder="Password" autocomplete="current-password">
+  <button id="loginBtn">Log in</button>
+  <div id="lmsg" style="color:var(--dn);margin-top:10px"></div>
+</div>
+
+<div id="app" class="hide">
+<header>
+  <h1>ADEZ MT Bot</h1>
+  <select id="acct"></select>
+  <button class="ghost" id="logout">Exit</button>
+</header>
+<main>
+  <div id="status" class="card hide"></div>
+
+  <div class="grid">
+    <div class="card stat"><small>Balance</small><b id="bal">-</b></div>
+    <div class="card stat"><small>Equity</small><b id="eq">-</b></div>
+    <div class="card stat"><small>Floating P/L</small><b id="fl">-</b></div>
+    <div class="card stat"><small>Free margin</small><b id="fm">-</b></div>
+  </div>
+
+  <div class="card">
+    <h2>Open positions <span id="pcount"></span></h2>
+    <div id="positions"></div>
+    <button class="ghost" id="closeAll" style="margin-top:10px;width:100%">Close all</button>
+  </div>
+
+  <div class="card">
+    <h2>New order</h2>
+    <div class="form">
+      <label>Symbol<input id="o_sym" value="EURUSD" autocapitalize="characters"></label>
+      <label>Lot<input id="o_lot" type="number" step="0.01" value="0.01"></label>
+      <label>SL price (optional)<input id="o_sl" type="number" step="any"></label>
+      <label>TP price (optional)<input id="o_tp" type="number" step="any"></label>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="buy" onclick="order('BUY')">BUY</button>
+      <button class="sell" onclick="order('SELL')">SELL</button>
+    </div>
+    <div style="font-size:12px;color:var(--mut);margin-top:6px">Leave SL/TP empty to use the bot's default points.</div>
+    <div id="msg"></div>
+  </div>
+
+  <div class="card">
+    <h2>Auto bot <span id="botpill" class="pill off">OFF</span></h2>
+    <div class="form" id="settingsForm"></div>
+    <div class="row" style="margin-top:12px">
+      <button id="saveBtn">Save settings</button>
+      <button class="ghost" id="toggleBtn">Turn bot ON</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Activity</h2>
+    <div id="logs"></div>
+  </div>
+</main>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let token = localStorage.getItem('tok') || '', acct = localStorage.getItem('acct') || '', formBuilt = false, current = null;
+
+const FIELDS = [
+  ['symbol','Symbol','text'],['timeframe','Timeframe','select',['1m','5m','15m','30m','1h','4h','1d']],
+  ['lot','Lot','number'],['fast','Fast EMA','number'],['slow','Slow EMA','number'],['rsiPeriod','RSI period','number'],
+  ['rsiBuyBelow','Buy if RSI below','number'],['rsiSellAbove','Sell if RSI above','number'],
+  ['slPoints','SL points','number'],['tpPoints','TP points','number'],['maxSpread','Max spread (pts)','number'],
+  ['maxTrades','Max open trades','number'],['maxDailyLossPct','Daily loss limit %','number'],
+  ['beTrigger','Break-even at (pts)','number'],['beOffset','Break-even offset','number'],
+  ['trailStart','Trail starts (pts)','number'],['trailDist','Trail distance','number'],['trailStep','Trail step','number'],
+  ['closeOnOpposite','Close on opposite signal','check'],['breakEven','Break-even','check'],
+  ['trailing','Trailing stop','check'],['manageAll','Manage manual trades too','check']
+];
+
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+const money = n => (n==null||isNaN(n))?'-':Number(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+
+async function api(path, body){
+  const r = await fetch('/api'+path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:body?JSON.stringify(body):undefined});
+  if(r.status===401 && path!=='/login'){logout();throw new Error('Please log in');}
+  const j = await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(j.error||'Request failed');
+  return j;
+}
+function show(){ $('login').classList.toggle('hide',!!token); $('app').classList.toggle('hide',!token); }
+function logout(){ token=''; localStorage.removeItem('tok'); show(); }
+
+$('loginBtn').onclick = async()=>{
+  try{ const j=await api('/login',{password:$('pw').value}); token=j.token; localStorage.setItem('tok',token); show(); start(); }
+  catch(e){ $('lmsg').textContent=e.message; }
+};
+$('pw').onkeydown = e=>{ if(e.key==='Enter') $('loginBtn').click(); };
+$('logout').onclick = logout;
+$('acct').onchange = ()=>{ acct=$('acct').value; localStorage.setItem('acct',acct); formBuilt=false; refresh(); };
+
+function buildForm(s){
+  const f=$('settingsForm'); f.innerHTML='';
+  for(const [k,label,type,opts] of FIELDS){
+    const l=document.createElement('label');
+    if(type==='check'){ l.className='chk'; l.innerHTML=`<input type="checkbox" data-k="${k}" ${s[k]?'checked':''}> ${label}`; }
+    else if(type==='select'){ l.innerHTML=`${label}<select data-k="${k}">${opts.map(o=>`<option ${s[k]===o?'selected':''}>${o}</option>`).join('')}</select>`; }
+    else { l.innerHTML=`${label}<input data-k="${k}" type="${type}" step="any" value="${esc(s[k])}">`; }
+    f.appendChild(l);
+  }
+  formBuilt=true;
+}
+function readForm(){
+  const o={};
+  document.querySelectorAll('#settingsForm [data-k]').forEach(el=>{ o[el.dataset.k]= el.type==='checkbox'? el.checked : el.value; });
+  return o;
+}
+async function save(extra){
+  const s={...readForm(),...(extra||{})};
+  const r=await api('/settings',{account:acct,settings:s});
+  current=r.settings; formBuilt=false; await refresh();
+}
+$('saveBtn').onclick = ()=>save().catch(e=>alert(e.message));
+$('toggleBtn').onclick = ()=>{
+  const turnOn = !(current&&current.enabled);
+  if(turnOn && !confirm('Turn the auto bot ON? It will place real trades on this account.')) return;
+  save({enabled:turnOn}).catch(e=>alert(e.message));
+};
+
+async function order(side){
+  $('msg').textContent='';
+  try{
+    await api('/order',{account:acct,symbol:$('o_sym').value,side,lot:$('o_lot').value,sl:$('o_sl').value,tp:$('o_tp').value});
+    $('msg').style.color='var(--up)'; $('msg').textContent=side+' sent'; refresh();
+  }catch(e){ $('msg').style.color='var(--dn)'; $('msg').textContent=e.message; }
+}
+async function closePos(id){
+  if(!confirm('Close this position?')) return;
+  try{ await api('/close',{account:acct,positionId:id}); refresh(); }catch(e){ alert(e.message); }
+}
+$('closeAll').onclick = async()=>{
+  if(!confirm('Close ALL open positions on this account?')) return;
+  try{ await api('/closeall',{account:acct}); refresh(); }catch(e){ alert(e.message); }
+};
+
+async function refresh(){
+  let s;
+  try{ s=await api('/state?account='+encodeURIComponent(acct)); }catch(e){ return; }
+  const sel=$('acct');
+  if(sel.options.length!==s.accounts.length){ sel.innerHTML=s.accounts.map(a=>`<option value="${esc(a.id)}">${esc(a.name)} ${esc(a.platform||'')}</option>`).join(''); }
+  acct=s.account; sel.value=acct; localStorage.setItem('acct',acct);
+  current=s.settings;
+  if(!formBuilt) buildForm(s.settings);
+  $('botpill').textContent=s.settings.enabled?'ON':'OFF';
+  $('botpill').className='pill '+(s.settings.enabled?'on':'off');
+  $('toggleBtn').textContent=s.settings.enabled?'Turn bot OFF':'Turn bot ON';
+
+  const st=$('status');
+  if(!s.ready){ st.classList.remove('hide'); st.textContent='Connecting to broker... '+(s.error||''); }
+  else st.classList.add('hide');
+
+  if(s.info){
+    const fl=s.positions.reduce((a,p)=>a+p.profit,0);
+    $('bal').textContent=money(s.info.balance); $('eq').textContent=money(s.info.equity);
+    $('fm').textContent=money(s.info.freeMargin);
+    $('fl').textContent=money(fl); $('fl').className=fl>=0?'up':'dn';
+    $('pcount').textContent='('+s.positions.length+')';
+    $('positions').innerHTML = s.positions.length ? s.positions.map(p=>`
+      <div class="pos">
+        <div><b>${esc(p.symbol)}</b> <span class="${p.side==='BUY'?'up':'dn'}">${p.side}</span> ${p.volume}${p.bot?' <span class="pill">bot</span>':''}<br>
+        <small>${p.open} &rarr; ${p.price} | SL ${p.sl||'-'} TP ${p.tp||'-'}</small></div>
+        <div style="text-align:right"><b class="${p.profit>=0?'up':'dn'}">${money(p.profit)}</b><br>
+        <button class="ghost" onclick="closePos('${esc(p.id)}')" style="padding:4px 10px;margin-top:4px">Close</button></div>
+      </div>`).join('') : '<small style="color:var(--mut)">No open positions</small>';
+  }
+  $('logs').innerHTML = s.logs.map(l=>`<div class="log">${new Date(l.t).toLocaleTimeString()} &nbsp; ${esc(l.m)}</div>`).join('') || '<small style="color:var(--mut)">Nothing yet</small>';
+}
+
+let timer;
+function start(){ clearInterval(timer); refresh(); timer=setInterval(()=>{ if(token && !document.hidden) refresh(); },3000); }
+show(); if(token) start();
+if('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
+</script>
+</body>
+</html>

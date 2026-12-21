@@ -1,0 +1,12 @@
+{
+  "name": "adez-mt-web",
+  "version": "1.0.0",
+  "description": "Web trading bot and manager for MT4/MT5 (any broker) via MetaApi",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" },
+  "dependencies": {
+    "express": "^4.19.2",
+    "metaapi.cloud-sdk": "latest"
+  }
+}
